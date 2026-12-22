@@ -3,7 +3,16 @@
 import { use, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, Phone, MapPin, Copy, Check } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronLeft,
+  Copy,
+  Ellipsis,
+  MapPin,
+  MessageCircle,
+  Phone,
+  XCircle,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -15,6 +24,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { StatusPill } from '@/components/orders/status-pill';
 import {
   getOrder,
@@ -27,7 +43,33 @@ import {
 import { formatCedi, parseApiError } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-const STATUS_STAGES: OrderStatus[] = ['PENDING', 'CONFIRMED', 'DISPATCHED', 'DELIVERED'];
+const PUBLIC_SITE =
+  process.env.NEXT_PUBLIC_SITE_URL ?? 'https://cashondeliverygh.com';
+
+// The one forward step from each status, keyed by the status it leads to.
+const STEP_COPY: Partial<Record<OrderStatus, { label: string; help: string }>> = {
+  CONFIRMED: {
+    label: 'Confirm order',
+    help: 'Call or WhatsApp the customer, then confirm.',
+  },
+  DISPATCHED: {
+    label: 'Mark as dispatched',
+    help: 'Hand the parcel to the rider, then mark it dispatched.',
+  },
+  DELIVERED: {
+    label: 'Mark as delivered',
+    help: 'Mark it delivered once the customer has paid.',
+  },
+};
+
+// wa.me needs the international number without "+"; null when it is not a Ghana number.
+function whatsappNumber(phone: string): string | null {
+  const m = /^(?:0|\+?233)(\d{9})$/.exec(phone.replace(/[\s-]/g, ''));
+  return m ? `233${m[1]}` : null;
+}
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString('en-GH', { dateStyle: 'medium', timeStyle: 'short' });
 
 export default function OrderDetailPage({
   params,
@@ -62,13 +104,12 @@ export default function OrderDetailPage({
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
+      <div className="mx-auto max-w-2xl space-y-5">
         <Skeleton className="h-6 w-32" />
         <Skeleton className="h-12 w-2/3" />
-        <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-          <Skeleton className="h-72 w-full" />
-          <Skeleton className="h-72 w-full" />
-        </div>
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-40 w-full" />
+        <Skeleton className="h-40 w-full" />
       </div>
     );
   }
@@ -77,289 +118,230 @@ export default function OrderDetailPage({
     return <p className="text-sm text-destructive">{parseApiError(error)}</p>;
   }
 
-  const cancelled = data.status === 'CANCELLED';
-  const stageIndex = cancelled ? -1 : STATUS_STAGES.indexOf(data.status);
   const items = data.items ?? [];
+  const units = items.reduce((n, it) => n + it.quantity, 0);
+  const next = STATUS_NEXT[data.status].find((s) => s !== 'CANCELLED');
+  const step = next && STEP_COPY[next];
+  const canCancel = STATUS_NEXT[data.status].includes('CANCELLED');
+  const whatsapp = whatsappNumber(data.customerPhone);
+  const address = `${data.deliveryAddress}, ${data.city}, ${data.region}`;
+  const attributed = hasAttribution(data.referrer);
+  const changed = data.status !== 'PENDING';
 
   return (
-    <div className="space-y-10">
-      {/* ============== BACK BAR ============== */}
-      <div className="reveal flex items-center justify-between gap-4">
+    <div className="mx-auto max-w-2xl space-y-5">
+      {/* ============== BACK + MORE ============== */}
+      <div className="reveal flex items-center justify-between gap-2">
         <Link
           href="/dashboard/orders"
           className={cn(
             buttonVariants({ variant: 'ghost', size: 'sm' }),
-            'text-muted-foreground hover:text-foreground',
+            '-ml-2 text-muted-foreground hover:text-foreground',
           )}
         >
           <ChevronLeft className="mr-1 size-4" />
-          All orders
+          Orders
         </Link>
-        <span className="truncate font-mono text-[10.5px] uppercase tracking-[0.2em] text-muted-foreground">
-          {/* mobile: short id; desktop: full */}
-          <span className="sm:hidden">#{data.id.slice(-6)}</span>
-          <span className="hidden sm:inline">ID · {data.id}</span>
-        </span>
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
+            <Ellipsis />
+            More
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuItem
+              onClick={() => copy(`${PUBLIC_SITE}/r/${data.code}`, 'Receipt link')}
+            >
+              <Copy />
+              Copy receipt link
+            </DropdownMenuItem>
+            {canCancel && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => setConfirmStatus('CANCELLED')}
+                >
+                  <XCircle />
+                  Cancel order
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       {/* ============== HEADER ============== */}
-      <header
-        className="reveal flex flex-col gap-2"
-        style={{ animationDelay: '40ms' }}
-      >
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
-          Order from
-        </p>
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
-          <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl md:text-5xl">
-            {data.customerName}
-          </h1>
-          <div className="flex items-end justify-between gap-3 sm:flex-col sm:items-end sm:justify-end sm:gap-1">
-            <span className="num-display text-2xl text-foreground sm:text-3xl">
-              {formatCedi(data.total)}
-            </span>
-            <StatusPill status={data.status} size="md" />
-          </div>
+      <header className="reveal space-y-2" style={{ animationDelay: '40ms' }}>
+        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+          #{data.code}
+        </h1>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <StatusPill status={data.status} size="md" />
+          <span className="text-sm text-muted-foreground">{when(data.createdAt)}</span>
         </div>
-        <p className="text-sm text-muted-foreground">
-          Placed{' '}
-          {new Date(data.createdAt).toLocaleString('en-GH', {
-            dateStyle: 'long',
-            timeStyle: 'short',
-          })}
-        </p>
       </header>
 
-      {/* ============== STATUS RAIL ============== */}
+      {/* ============== NEXT STEP ============== */}
       <section className="reveal" style={{ animationDelay: '80ms' }}>
-        <div className="grid grid-cols-4 gap-1">
-          {STATUS_STAGES.map((s, i) => {
-            const isPast = !cancelled && i < stageIndex;
-            const isActive = !cancelled && i === stageIndex;
-            const isFuture = cancelled || i > stageIndex;
-            return (
-              <div key={s} className="flex flex-col gap-2">
-                <div
-                  className={cn(
-                    'h-1 rounded-full transition-colors',
-                    isPast && 'bg-success',
-                    isActive && 'bg-accent',
-                    isFuture && 'bg-border',
-                  )}
-                />
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className={cn(
-                      'flex size-4 shrink-0 items-center justify-center rounded-full border text-[9px] font-bold',
-                      isPast && 'border-success bg-success text-success-foreground',
-                      isActive && 'border-accent bg-accent text-accent-foreground',
-                      isFuture && 'border-border text-muted-foreground/60',
-                    )}
-                  >
-                    {isPast ? <Check className="size-2.5" /> : i + 1}
-                  </span>
-                  <span
-                    className={cn(
-                      // Hide labels under sm — dot+number is enough on tight phones,
-                      // and labels would overlap each other below 360px.
-                      'hidden truncate text-[11px] font-medium uppercase tracking-[0.12em] sm:inline',
-                      isActive ? 'text-foreground' : 'text-muted-foreground',
-                    )}
-                  >
-                    {STATUS_LABEL[s]}
-                  </span>
-                  {/* mobile-only — show only the active stage's label inline */}
-                  {isActive && (
-                    <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-foreground sm:hidden">
-                      {STATUS_LABEL[s]}
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        {cancelled && (
-          <div className="mt-3 inline-flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/8 px-3 py-1.5">
-            <span className="size-1.5 rounded-full bg-destructive" />
-            <span className="text-xs font-medium text-destructive">
-              This order was cancelled
-            </span>
-          </div>
+        {step ? (
+          <>
+            <Button
+              className="h-12 w-full bg-success text-base text-success-foreground hover:bg-success/90"
+              onClick={() => setConfirmStatus(next)}
+            >
+              {step.label}
+            </Button>
+            <p className="mt-2 text-center text-sm text-muted-foreground">{step.help}</p>
+          </>
+        ) : (
+          <p
+            className={cn(
+              'rounded-xl border px-4 py-3 text-sm',
+              data.status === 'CANCELLED'
+                ? 'border-destructive/30 bg-destructive/8 text-destructive'
+                : 'border-border bg-card text-muted-foreground',
+            )}
+          >
+            {data.status === 'CANCELLED'
+              ? 'This order was cancelled.'
+              : 'Delivered. Nothing is left to do on this order.'}
+          </p>
         )}
       </section>
 
-      {/* ============== TWO-COL: ITEMS + SIDEBAR ============== */}
+      {/* ============== CUSTOMER ============== */}
       <section
-        className="reveal grid gap-6 lg:grid-cols-[1.5fr_1fr]"
+        className="reveal rounded-xl border border-border bg-card p-5"
         style={{ animationDelay: '120ms' }}
       >
-        {/* ITEMS */}
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
-          <div className="flex items-center justify-between border-b border-border-subtle px-5 py-3">
-            <h2 className="font-display text-lg font-semibold tracking-tight">
-              Items
-            </h2>
-            <span className="text-xs text-muted-foreground">
-              {items.length} line{items.length === 1 ? '' : 's'}
-            </span>
-          </div>
-          <ul className="divide-y divide-border-subtle">
-            {items.map((it) => (
-              <li
-                key={it.id}
-                className="grid grid-cols-[1fr_auto] items-center gap-4 px-5 py-4"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-[15px] font-medium text-foreground">
-                    {it.productName}
-                  </p>
-                  {it.tierLabel && (
-                    <p className="mt-0.5 truncate text-xs font-medium uppercase tracking-[0.08em] text-accent">
-                      {it.tierLabel}
-                    </p>
-                  )}
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    <span className="num-display tabular-nums">
-                      {formatCedi(it.unitPrice)}
-                    </span>
-                    <span className="mx-1.5 text-border">×</span>
-                    <span className="font-mono">{it.quantity}</span>
-                  </p>
-                </div>
-                <span className="num-display text-lg text-foreground">
-                  {formatCedi(it.unitPrice * it.quantity)}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <div className="flex items-center justify-between border-t border-border-subtle bg-secondary/40 px-5 py-4">
-            <span className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-              Total
-            </span>
-            <span className="num-display text-3xl text-foreground">
-              {formatCedi(data.total)}
-            </span>
-          </div>
+        <p className="truncate text-lg font-medium text-foreground">{data.customerName}</p>
+        <p className="mt-0.5 font-mono text-sm text-muted-foreground">{data.customerPhone}</p>
+        <div className={cn('mt-4 grid gap-3', whatsapp && 'grid-cols-2')}>
+          <a
+            href={`tel:${data.customerPhone}`}
+            className={cn(buttonVariants({ variant: 'outline' }), 'h-11')}
+          >
+            <Phone />
+            Call
+          </a>
+          {whatsapp && (
+            <a
+              href={`https://wa.me/${whatsapp}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(
+                buttonVariants({ variant: 'secondary' }),
+                'h-11 bg-success/10 text-success hover:bg-success/20',
+              )}
+            >
+              <MessageCircle />
+              WhatsApp
+            </a>
+          )}
         </div>
-
-        {/* SIDEBAR */}
-        <aside className="space-y-5">
-          {/* Customer */}
-          <div className="overflow-hidden rounded-xl border border-border bg-card">
-            <div className="border-b border-border-subtle px-5 py-3">
-              <h2 className="font-display text-lg font-semibold tracking-tight">
-                Customer
-              </h2>
-            </div>
-            <div className="divide-y divide-border-subtle">
-              <DetailRow
-                label="Name"
-                value={<span className="font-medium">{data.customerName}</span>}
-              />
-              <DetailRow
-                label="Phone"
-                value={
-                  <a
-                    href={`tel:${data.customerPhone}`}
-                    className="inline-flex items-center gap-1.5 font-mono text-sm hover:text-accent"
-                  >
-                    <Phone className="size-3" />
-                    {data.customerPhone}
-                  </a>
-                }
-                action={
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => copy(data.customerPhone, 'Phone')}
-                    aria-label="Copy phone"
-                  >
-                    <Copy className="size-3.5" />
-                  </Button>
-                }
-              />
-              <DetailRow
-                label="Delivery"
-                value={
-                  <p className="flex items-start gap-1.5 text-sm leading-relaxed">
-                    <MapPin className="mt-0.5 size-3 shrink-0 text-muted-foreground" />
-                    <span className="break-words">
-                      {data.deliveryAddress}, {data.city}, {data.region}
-                    </span>
-                  </p>
-                }
-                action={
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() =>
-                      copy(
-                        `${data.deliveryAddress}, ${data.city}, ${data.region}`,
-                        'Address',
-                      )
-                    }
-                    aria-label="Copy address"
-                  >
-                    <Copy className="size-3.5" />
-                  </Button>
-                }
-              />
-              {data.notes && (
-                <DetailRow
-                  label="Notes"
-                  value={
-                    <p className="font-display text-sm italic leading-relaxed text-foreground">
-                      &ldquo;{data.notes}&rdquo;
-                    </p>
-                  }
-                />
-              )}
-              {data.referrer && hasAttribution(data.referrer) && (
-                <DetailRow
-                  label="Source"
-                  value={<ReferrerSummary r={data.referrer} />}
-                />
-              )}
-            </div>
-          </div>
-
-          {/* Workflow actions */}
-          <div className="overflow-hidden rounded-xl border border-border bg-card">
-            <div className="border-b border-border-subtle px-5 py-3">
-              <h2 className="font-display text-lg font-semibold tracking-tight">
-                Workflow
-              </h2>
-            </div>
-            <div className="space-y-3 px-5 py-4">
-              {STATUS_NEXT[data.status].length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  This order has reached its final state.
-                </p>
-              ) : (
-                <>
-                  <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                    What&apos;s next?
-                  </p>
-                  <div className="flex flex-col gap-2">
-                    {STATUS_NEXT[data.status].map((s) => (
-                      <Button
-                        key={s}
-                        size="default"
-                        variant={s === 'CANCELLED' ? 'destructive' : 'default'}
-                        onClick={() => setConfirmStatus(s)}
-                        className="justify-start"
-                      >
-                        Mark {STATUS_LABEL[s]}
-                      </Button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </aside>
       </section>
+
+      {/* ============== ITEMS + TOTAL ============== */}
+      <section
+        className="reveal overflow-hidden rounded-xl border border-border bg-card"
+        style={{ animationDelay: '160ms' }}
+      >
+        <ul className="divide-y divide-border-subtle">
+          {items.map((it) => (
+            <li
+              key={it.id}
+              className="grid grid-cols-[1fr_auto] items-center gap-4 px-5 py-4"
+            >
+              <div className="min-w-0">
+                <p className="text-[15px] font-medium text-foreground">{it.productName}</p>
+                {it.tierLabel && (
+                  <p className="mt-0.5 truncate text-xs font-medium uppercase tracking-[0.08em] text-accent">
+                    {it.tierLabel}
+                  </p>
+                )}
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  <span className="font-mono">{it.quantity}</span>
+                  <span className="mx-1.5 text-border">×</span>
+                  <span className="num-display tabular-nums">{formatCedi(it.unitPrice)}</span>
+                </p>
+              </div>
+              <span className="num-display text-lg text-foreground">
+                {formatCedi(it.unitPrice * it.quantity)}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="flex items-end justify-between gap-4 border-t border-border-subtle bg-secondary/40 px-5 py-4">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              Total
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Cash on delivery · {units} item{units === 1 ? '' : 's'}
+            </p>
+          </div>
+          <span className="num-display text-3xl text-foreground">{formatCedi(data.total)}</span>
+        </div>
+      </section>
+
+      {/* ============== COLLAPSIBLE SECTIONS ============== */}
+      <div className="reveal space-y-3" style={{ animationDelay: '200ms' }}>
+        <Fold title="Delivery" sub={`${data.city}, ${data.region}`}>
+          <div className="flex items-start justify-between gap-3">
+            <p className="flex items-start gap-1.5 text-sm leading-relaxed">
+              <MapPin className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+              <span className="break-words">{address}</span>
+            </p>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => copy(address, 'Address')}
+              aria-label="Copy address"
+            >
+              <Copy className="size-3.5" />
+            </Button>
+          </div>
+        </Fold>
+
+        <Fold title="Details" sub="Email, notes, source">
+          <div className="space-y-3 text-sm">
+            {data.customerEmail && (
+              <a
+                href={`mailto:${encodeURIComponent(data.customerEmail).replace('%40', '@')}`}
+                className="block break-all hover:text-accent"
+              >
+                {data.customerEmail}
+              </a>
+            )}
+            {data.notes && (
+              <p className="font-display italic leading-relaxed text-foreground">
+                &ldquo;{data.notes}&rdquo;
+              </p>
+            )}
+            {attributed && data.referrer && <ReferrerSummary r={data.referrer} />}
+            {!data.customerEmail && !data.notes && !attributed && (
+              <p className="text-muted-foreground">
+                The customer left no email or notes, and no source was recorded.
+              </p>
+            )}
+          </div>
+        </Fold>
+
+        <Fold title="Activity" sub={changed ? '2 updates' : '1 update'}>
+          <ul className="space-y-2 text-sm">
+            {changed && (
+              <li className="flex justify-between gap-4">
+                <span>Now {STATUS_LABEL[data.status].toLowerCase()}</span>
+                <span className="text-muted-foreground">{when(data.updatedAt)}</span>
+              </li>
+            )}
+            <li className="flex justify-between gap-4">
+              <span>Order placed</span>
+              <span className="text-muted-foreground">{when(data.createdAt)}</span>
+            </li>
+          </ul>
+        </Fold>
+      </div>
 
       {/* ============== CONFIRM DIALOG ============== */}
       <Dialog open={!!confirmStatus} onOpenChange={(o) => !o && setConfirmStatus(null)}>
@@ -369,12 +351,13 @@ export default function OrderDetailPage({
               Mark as {confirmStatus ? STATUS_LABEL[confirmStatus] : ''}?
             </DialogTitle>
             <DialogDescription>
-              The status change is logged immediately and visible to the team.
+              The customer gets an SMS{data.customerEmail ? ' and an email' : ''} about
+              this change. You cannot undo it.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmStatus(null)}>
-              Cancel
+              Go back
             </Button>
             <Button
               variant={confirmStatus === 'CANCELLED' ? 'destructive' : 'default'}
@@ -396,23 +379,26 @@ export default function OrderDetailPage({
   );
 }
 
-function DetailRow({
-  label,
-  value,
-  action,
+function Fold({
+  title,
+  sub,
+  children,
 }: {
-  label: string;
-  value: React.ReactNode;
-  action?: React.ReactNode;
+  title: string;
+  sub: string;
+  children: React.ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[auto_1fr_auto] items-start gap-4 px-5 py-3">
-      <p className="w-20 pt-0.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-        {label}
-      </p>
-      <div className="min-w-0 flex-1">{value}</div>
-      {action ? <div>{action}</div> : <div />}
-    </div>
+    <details className="group rounded-xl border border-border bg-card">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">
+          <span className="block font-medium text-foreground">{title}</span>
+          <span className="block truncate text-sm text-muted-foreground">{sub}</span>
+        </span>
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="border-t border-border-subtle px-5 py-4">{children}</div>
+    </details>
   );
 }
 

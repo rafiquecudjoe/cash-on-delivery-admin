@@ -130,7 +130,7 @@ export default function OrdersListPage() {
               id="q"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name or phone…"
+              placeholder="Search name, phone or code…"
               className="h-10 pl-9 sm:h-9"
             />
           </div>
@@ -221,7 +221,7 @@ export default function OrdersListPage() {
                     </p>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">
                       <span className="font-mono uppercase tracking-wide">
-                        #{o.id.slice(-6)}
+                        #{o.code}
                       </span>
                       <span className="mx-1.5 text-border">·</span>
                       {new Date(o.createdAt).toLocaleString('en-GH', {
@@ -307,7 +307,7 @@ export default function OrdersListPage() {
                           {o.customerName}
                         </span>
                         <span className="font-mono text-[10.5px] uppercase tracking-wide text-muted-foreground">
-                          #{o.id.slice(-6)}
+                          #{o.code}
                         </span>
                       </div>
                     </td>

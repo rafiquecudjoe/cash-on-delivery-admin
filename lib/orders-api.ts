@@ -55,8 +55,11 @@ export interface OrderReferrer {
 
 export interface Order {
   id: string;
+  /** Short public code, shown to the customer and used in /r/<code>. */
+  code: string;
   customerName: string;
   customerPhone: string;
+  customerEmail: string | null;
   deliveryAddress: string;
   city: string;
   region: string;
