@@ -7,7 +7,6 @@ import {
   ChevronDown,
   ChevronLeft,
   Copy,
-  Ellipsis,
   MapPin,
   MessageCircle,
   Phone,
@@ -24,13 +23,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { StatusPill } from '@/components/orders/status-pill';
 import {
   getOrder,
@@ -62,10 +54,12 @@ const STEP_COPY: Partial<Record<OrderStatus, { label: string; help: string }>> =
   },
 };
 
-// wa.me needs the international number without "+"; null when it is not a Ghana number.
+// wa.me needs the international number without "+". Older orders hold "0241234567"; null when it is neither form.
 function whatsappNumber(phone: string): string | null {
-  const m = /^(?:0|\+?233)(\d{9})$/.exec(phone.replace(/[\s-]/g, ''));
-  return m ? `233${m[1]}` : null;
+  const p = phone.replace(/[\s-]/g, '');
+  const m = /^(?:0|\+?233)(\d{9})$/.exec(p);
+  if (m) return `233${m[1]}`;
+  return /^\+[1-9]\d{7,14}$/.test(p) ? p.slice(1) : null;
 }
 
 const when = (iso: string) =>
@@ -130,7 +124,7 @@ export default function OrderDetailPage({
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      {/* ============== BACK + MORE ============== */}
+      {/* ============== BACK + RECEIPT LINK ============== */}
       <div className="reveal flex items-center justify-between gap-2">
         <Link
           href="/dashboard/orders"
@@ -142,32 +136,14 @@ export default function OrderDetailPage({
           <ChevronLeft className="mr-1 size-4" />
           Orders
         </Link>
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
-            <Ellipsis />
-            More
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52">
-            <DropdownMenuItem
-              onClick={() => copy(`${PUBLIC_SITE}/r/${data.code}`, 'Receipt link')}
-            >
-              <Copy />
-              Copy receipt link
-            </DropdownMenuItem>
-            {canCancel && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => setConfirmStatus('CANCELLED')}
-                >
-                  <XCircle />
-                  Cancel order
-                </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => copy(`${PUBLIC_SITE}/r/${data.code}`, 'Receipt link')}
+        >
+          <Copy />
+          Copy receipt link
+        </Button>
       </div>
 
       {/* ============== HEADER ============== */}
@@ -192,6 +168,16 @@ export default function OrderDetailPage({
               {step.label}
             </Button>
             <p className="mt-2 text-center text-sm text-muted-foreground">{step.help}</p>
+            {canCancel && (
+              <Button
+                variant="destructive"
+                className="mt-3 h-11 w-full"
+                onClick={() => setConfirmStatus('CANCELLED')}
+              >
+                <XCircle />
+                Cancel order
+              </Button>
+            )}
           </>
         ) : (
           <p
