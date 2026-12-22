@@ -54,10 +54,12 @@ const STEP_COPY: Partial<Record<OrderStatus, { label: string; help: string }>> =
   },
 };
 
-// wa.me needs the international number without "+"; null when it is not a Ghana number.
+// wa.me needs the international number without "+". Older orders hold "0241234567"; null when it is neither form.
 function whatsappNumber(phone: string): string | null {
-  const m = /^(?:0|\+?233)(\d{9})$/.exec(phone.replace(/[\s-]/g, ''));
-  return m ? `233${m[1]}` : null;
+  const p = phone.replace(/[\s-]/g, '');
+  const m = /^(?:0|\+?233)(\d{9})$/.exec(p);
+  if (m) return `233${m[1]}`;
+  return /^\+[1-9]\d{7,14}$/.test(p) ? p.slice(1) : null;
 }
 
 const when = (iso: string) =>
