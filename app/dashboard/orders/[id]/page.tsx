@@ -7,7 +7,6 @@ import {
   ChevronDown,
   ChevronLeft,
   Copy,
-  Ellipsis,
   MapPin,
   MessageCircle,
   Phone,
@@ -24,13 +23,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { StatusPill } from '@/components/orders/status-pill';
 import {
   getOrder,
@@ -130,7 +122,7 @@ export default function OrderDetailPage({
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      {/* ============== BACK + MORE ============== */}
+      {/* ============== BACK + RECEIPT LINK ============== */}
       <div className="reveal flex items-center justify-between gap-2">
         <Link
           href="/dashboard/orders"
@@ -142,32 +134,14 @@ export default function OrderDetailPage({
           <ChevronLeft className="mr-1 size-4" />
           Orders
         </Link>
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
-            <Ellipsis />
-            More
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52">
-            <DropdownMenuItem
-              onClick={() => copy(`${PUBLIC_SITE}/r/${data.code}`, 'Receipt link')}
-            >
-              <Copy />
-              Copy receipt link
-            </DropdownMenuItem>
-            {canCancel && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => setConfirmStatus('CANCELLED')}
-                >
-                  <XCircle />
-                  Cancel order
-                </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => copy(`${PUBLIC_SITE}/r/${data.code}`, 'Receipt link')}
+        >
+          <Copy />
+          Copy receipt link
+        </Button>
       </div>
 
       {/* ============== HEADER ============== */}
@@ -192,6 +166,16 @@ export default function OrderDetailPage({
               {step.label}
             </Button>
             <p className="mt-2 text-center text-sm text-muted-foreground">{step.help}</p>
+            {canCancel && (
+              <Button
+                variant="destructive"
+                className="mt-3 h-11 w-full"
+                onClick={() => setConfirmStatus('CANCELLED')}
+              >
+                <XCircle />
+                Cancel order
+              </Button>
+            )}
           </>
         ) : (
           <p
