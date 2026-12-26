@@ -26,6 +26,7 @@ import {
 import { StatusPill } from '@/components/orders/status-pill';
 import {
   getOrder,
+  productSummary,
   STATUS_LABEL,
   STATUS_NEXT,
   updateOrderStatus,
@@ -151,6 +152,9 @@ export default function OrderDetailPage({
         <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
           #{data.code}
         </h1>
+        <p className="break-words text-lg font-medium text-foreground">
+          {productSummary(data)}
+        </p>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <StatusPill status={data.status} size="md" />
           <span className="text-sm text-muted-foreground">{when(data.createdAt)}</span>

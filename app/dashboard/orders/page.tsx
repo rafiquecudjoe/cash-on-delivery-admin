@@ -18,6 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StatusPill } from '@/components/orders/status-pill';
 import {
   listOrders,
+  productSummary,
   ORDER_STATUSES,
   GHANA_REGIONS,
   STATUS_LABEL,
@@ -219,6 +220,9 @@ export default function OrdersListPage() {
                     <p className="truncate text-base font-medium text-foreground">
                       {o.customerName}
                     </p>
+                    <p className="truncate text-sm text-foreground">
+                      {productSummary(o)}
+                    </p>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">
                       <span className="font-mono uppercase tracking-wide">
                         #{o.code}
@@ -305,6 +309,9 @@ export default function OrdersListPage() {
                       <div className="flex flex-col leading-tight">
                         <span className="text-sm font-medium text-foreground">
                           {o.customerName}
+                        </span>
+                        <span className="line-clamp-2 max-w-64 text-xs text-foreground">
+                          {productSummary(o)}
                         </span>
                         <span className="font-mono text-[10.5px] uppercase tracking-wide text-muted-foreground">
                           #{o.code}

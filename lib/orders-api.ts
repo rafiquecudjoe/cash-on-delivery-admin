@@ -113,6 +113,13 @@ export async function updateOrderStatus(id: string, status: OrderStatus): Promis
   return data;
 }
 
+/** "Oregano Oil" or "Oregano Oil +2 more"; '' when the API sent no items. */
+export function productSummary({ items = [] }: Order): string {
+  if (items.length === 0) return '';
+  const more = items.length > 1 ? ` +${items.length - 1} more` : '';
+  return items[0].productName + more;
+}
+
 export const STATUS_LABEL: Record<OrderStatus, string> = {
   PENDING: 'Pending',
   CONFIRMED: 'Confirmed',

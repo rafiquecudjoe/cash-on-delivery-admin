@@ -14,7 +14,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusPill } from '@/components/orders/status-pill';
 import { getDashboardStats } from '@/lib/stats-api';
-import { listOrders } from '@/lib/orders-api';
+import { listOrders, productSummary } from '@/lib/orders-api';
 import { formatCedi } from '@/lib/format';
 import { useAuth } from '@/stores/auth';
 import { cn } from '@/lib/utils';
@@ -137,6 +137,9 @@ export default function DashboardIndex() {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-foreground">
                           {o.customerName}
+                        </p>
+                        <p className="truncate text-xs text-foreground">
+                          {productSummary(o)}
                         </p>
                         <p className="truncate text-xs text-muted-foreground">
                           <span className="font-mono text-[10.5px] uppercase tracking-wide">
