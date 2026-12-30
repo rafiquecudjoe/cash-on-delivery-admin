@@ -292,7 +292,7 @@ function StatTile({
 }: StatTileProps) {
   return (
     <div
-      className="reveal relative row-span-3 grid grid-rows-subgrid gap-2 bg-card p-4 transition-colors hover:bg-secondary/30 sm:gap-3 sm:p-6"
+      className="reveal relative row-span-3 grid grid-rows-subgrid gap-0 bg-card p-4 transition-colors hover:bg-secondary/30 sm:p-6"
       style={{ animationDelay: `${delay}ms` }}
     >
       <div className="flex items-center justify-between gap-2">
@@ -307,7 +307,7 @@ function StatTile({
         />
       </div>
 
-      <div className="flex items-baseline gap-2">
+      <div className="mt-2 flex items-baseline gap-2 sm:mt-3">
         {loading ? (
           <Skeleton className="h-9 w-20" />
         ) : (
@@ -328,7 +328,7 @@ function StatTile({
       </div>
 
       {hint && (
-        <p className={cn('text-xs', alert ? 'text-destructive' : 'text-muted-foreground')}>{hint}</p>
+        <p className={cn('mt-2 text-xs sm:mt-3', alert ? 'text-destructive' : 'text-muted-foreground')}>{hint}</p>
       )}
 
       {accent && (
