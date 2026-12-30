@@ -9,6 +9,7 @@ import {
   ShoppingBag,
   Users,
   Settings,
+  Star,
   LogOut,
   X,
 } from 'lucide-react';
@@ -30,8 +31,9 @@ const items: NavItem[] = [
   { href: '/dashboard',          label: 'Overview', Icon: LayoutDashboard, shortcut: '1' },
   { href: '/dashboard/orders',   label: 'Orders',   Icon: ShoppingBag,     shortcut: '2' },
   { href: '/dashboard/products', label: 'Products', Icon: Package,         shortcut: '3' },
-  { href: '/dashboard/team',     label: 'Team',     Icon: Users,           shortcut: '4', adminOnly: true },
-  { href: '/dashboard/settings', label: 'Settings', Icon: Settings,        shortcut: '5' },
+  { href: '/dashboard/reviews',  label: 'Reviews',  Icon: Star,            shortcut: '4' },
+  { href: '/dashboard/team',     label: 'Team',     Icon: Users,           shortcut: '5', adminOnly: true },
+  { href: '/dashboard/settings', label: 'Settings', Icon: Settings,        shortcut: '6' },
 ];
 
 export function Sidebar() {
@@ -68,7 +70,7 @@ export function Sidebar() {
     }
   }, [drawerOpen]);
 
-  // Keyboard nav: g + 1..5 jumps to a section
+  // Keyboard nav: g + 1..6 jumps to a section
   useEffect(() => {
     let armed = false;
     let timer: number | undefined;

@@ -4,16 +4,20 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowUpRight,
+  CheckCheck,
+  MessageSquare,
   Package,
   PackagePlus,
+  Send,
   ShoppingBag,
   Truck,
   UserPlus,
   Users,
+  XCircle,
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusPill } from '@/components/orders/status-pill';
-import { getDashboardStats } from '@/lib/stats-api';
+import { getDashboardStats, getSmsStats } from '@/lib/stats-api';
 import { listOrders, productSummary } from '@/lib/orders-api';
 import { formatCedi } from '@/lib/format';
 import { useAuth } from '@/stores/auth';
@@ -36,6 +40,15 @@ export default function DashboardIndex() {
     queryKey: ['dashboard-pending-orders'],
     queryFn: () => listOrders({ status: 'PENDING', pageSize: 1, page: 1 }),
   });
+
+  // staleTime: the server asks Arkesel on each request.
+  const sms = useQuery({
+    queryKey: ['sms-stats'],
+    queryFn: getSmsStats,
+    staleTime: 60_000,
+  });
+  const balance = sms.data?.balance ?? null;
+  const lowBalance = balance !== null && balance < 100;
 
   const greet = greeting();
   const firstName = user?.name?.split(' ')[0] ?? 'there';
@@ -92,6 +105,45 @@ export default function DashboardIndex() {
           Icon={Users}
           hint="Recent regions"
           delay={180}
+        />
+        <StatTile
+          label="SMS left"
+          value={balance}
+          loading={sms.isLoading}
+          Icon={MessageSquare}
+          alert={lowBalance}
+          hint={
+            lowBalance
+              ? 'Low. Buy more on Arkesel.'
+              : balance !== null || sms.isLoading
+                ? 'From Arkesel'
+                : sms.data
+                  ? 'Arkesel did not answer'
+                  : 'Could not load SMS stats'
+          }
+          delay={240}
+        />
+        <StatTile
+          label="Texts this month"
+          value={sms.data?.sent ?? null}
+          loading={sms.isLoading}
+          Icon={Send}
+          delay={300}
+        />
+        <StatTile
+          label="Delivered"
+          value={sms.data?.delivered ?? null}
+          loading={sms.isLoading}
+          Icon={CheckCheck}
+          delay={360}
+        />
+        <StatTile
+          label="Failed"
+          value={sms.data?.failed ?? null}
+          loading={sms.isLoading}
+          Icon={XCircle}
+          alert={(sms.data?.failed ?? 0) > 0}
+          delay={420}
         />
       </section>
 
@@ -216,10 +268,12 @@ export default function DashboardIndex() {
    ============================================================ */
 interface StatTileProps {
   label: string;
-  value: number | undefined;
+  /** null shows a dash: the number is unknown, not zero. */
+  value: number | null | undefined;
   loading?: boolean;
   Icon: typeof Package;
   accent?: boolean;
+  alert?: boolean;
   hint?: string;
   suffix?: string;
   delay?: number;
@@ -231,17 +285,18 @@ function StatTile({
   loading,
   Icon,
   accent,
+  alert,
   hint,
   suffix,
   delay = 0,
 }: StatTileProps) {
   return (
     <div
-      className="reveal relative flex flex-col gap-2 bg-card p-4 transition-colors hover:bg-secondary/30 sm:gap-3 sm:p-6"
+      className="reveal relative row-span-3 grid grid-rows-subgrid gap-2 bg-card p-4 transition-colors hover:bg-secondary/30 sm:gap-3 sm:p-6"
       style={{ animationDelay: `${delay}ms` }}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="truncate text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground sm:text-[11px]">
+        <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground sm:text-[11px]">
           {label}
         </p>
         <Icon
@@ -257,8 +312,13 @@ function StatTile({
           <Skeleton className="h-9 w-20" />
         ) : (
           <>
-            <span className="num-display text-3xl text-foreground sm:text-4xl">
-              {value ?? 0}
+            <span
+              className={cn(
+                'num-display text-3xl sm:text-4xl',
+                alert ? 'text-destructive' : 'text-foreground',
+              )}
+            >
+              {value === null ? '—' : (value ?? 0)}
             </span>
             {suffix && (
               <span className="text-sm text-muted-foreground">{suffix}</span>
@@ -268,7 +328,7 @@ function StatTile({
       </div>
 
       {hint && (
-        <p className="text-xs text-muted-foreground">{hint}</p>
+        <p className={cn('text-xs', alert ? 'text-destructive' : 'text-muted-foreground')}>{hint}</p>
       )}
 
       {accent && (

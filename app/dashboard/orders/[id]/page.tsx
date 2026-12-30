@@ -26,12 +26,14 @@ import {
 import { StatusPill } from '@/components/orders/status-pill';
 import {
   getOrder,
+  getOrderTexts,
   productSummary,
   STATUS_LABEL,
   STATUS_NEXT,
   updateOrderStatus,
   type OrderStatus,
   type OrderReferrer,
+  type OrderText,
 } from '@/lib/orders-api';
 import { formatCedi, parseApiError } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -66,6 +68,40 @@ function whatsappNumber(phone: string): string | null {
 const when = (iso: string) =>
   new Date(iso).toLocaleString('en-GH', { dateStyle: 'medium', timeStyle: 'short' });
 
+// No year: the Texts rows have to fit a phone.
+const shortWhen = (iso: string) =>
+  new Date(iso).toLocaleString('en-GH', {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+
+const TEXT_KIND: Record<OrderText['kind'], string> = {
+  CUSTOMER: 'Customer',
+  ADMIN: 'Staff',
+  REVIEW: 'Customer',
+};
+
+const TEXT_STATUS: Record<OrderText['status'], string> = {
+  SCHEDULED: 'Scheduled',
+  SENT: 'Sent',
+  DELIVERED: 'Delivered',
+  FAILED: 'Failed',
+  UNCONFIRMED: 'Not confirmed',
+};
+
+function textsSummary(texts: OrderText[]): string {
+  const count = (...s: OrderText['status'][]) => texts.filter((t) => s.includes(t.status)).length;
+  const parts = [
+    [count('SENT', 'DELIVERED'), 'sent'],
+    [count('SCHEDULED'), 'scheduled'],
+    [count('FAILED'), 'failed'],
+    [count('UNCONFIRMED'), 'not confirmed'],
+  ];
+  return parts.filter(([n]) => n).map((p) => p.join(' ')).join(', ') || 'No texts recorded';
+}
+
 export default function OrderDetailPage({
   params,
 }: {
@@ -80,11 +116,23 @@ export default function OrderDetailPage({
     queryFn: () => getOrder(id),
   });
 
+  const texts = useQuery({
+    queryKey: ['order-texts', id],
+    queryFn: () => getOrderTexts(id),
+  });
+
   const updateStatus = useMutation({
     mutationFn: (status: OrderStatus) => updateOrderStatus(id, status),
     onSuccess: (updated) => {
       qc.setQueryData(['order', id], updated);
       qc.invalidateQueries({ queryKey: ['orders'] });
+      // Texts go out after the response: mark stale now, refetch once they should exist,
+      // and again after the server's 10 s limit for a slow one.
+      const queryKey = ['order-texts', id];
+      void qc.invalidateQueries({ queryKey, refetchType: 'none' });
+      for (const ms of [3000, 12_000]) {
+        setTimeout(() => void qc.invalidateQueries({ queryKey }), ms);
+      }
       toast.success(`Marked ${STATUS_LABEL[updated.status]}`);
     },
     onError: (err) => toast.error(parseApiError(err, 'Update failed')),
@@ -327,6 +375,51 @@ export default function OrderDetailPage({
               </p>
             )}
           </div>
+        </Fold>
+
+        <Fold
+          title="Texts"
+          sub={texts.data ? textsSummary(texts.data) : texts.isError ? 'Could not load' : 'Loading…'}
+        >
+          {!texts.data ? (
+            <p className="text-sm text-muted-foreground">
+              {texts.isError ? 'Could not load the texts for this order.' : 'Loading…'}
+            </p>
+          ) : texts.data.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No texts recorded for this order.</p>
+          ) : (
+            <ul className="space-y-3 text-sm">
+              {texts.data.map((t) => (
+                <li key={t.id}>
+                  <div className="flex justify-between gap-4">
+                    <span className="min-w-0">
+                      {TEXT_KIND[t.kind]} ·{' '}
+                      {t.kind === 'REVIEW' ? 'Review request' : STATUS_LABEL[t.orderStatus]}
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className={cn('block', t.status === 'FAILED' && 'text-destructive')}>
+                        {TEXT_STATUS[t.status]}
+                      </span>
+                      <span className="block text-muted-foreground">
+                        {t.status === 'SCHEDULED' && t.sendAt && 'Goes out '}
+                        {shortWhen(t.sendAt ?? t.createdAt)}
+                      </span>
+                    </span>
+                  </div>
+                  {t.error && (
+                    <p
+                      className={cn(
+                        'mt-1 wrap-anywhere',
+                        t.status === 'FAILED' ? 'text-destructive' : 'text-muted-foreground',
+                      )}
+                    >
+                      {t.error}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </Fold>
 
         <Fold title="Activity" sub={changed ? '2 updates' : '1 update'}>

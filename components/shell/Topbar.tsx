@@ -10,6 +10,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   dashboard: 'Overview',
   orders: 'Orders',
   products: 'Products',
+  reviews: 'Reviews',
   team: 'Team',
   settings: 'Settings',
   new: 'New',
