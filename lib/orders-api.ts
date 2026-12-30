@@ -59,6 +59,7 @@ export interface Order {
   code: string;
   customerName: string;
   customerPhone: string;
+  alternatePhone: string | null;
   customerEmail: string | null;
   deliveryAddress: string;
   city: string;

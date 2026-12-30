@@ -118,7 +118,6 @@ export default function OrderDetailPage({
   const next = STATUS_NEXT[data.status].find((s) => s !== 'CANCELLED');
   const step = next && STEP_COPY[next];
   const canCancel = STATUS_NEXT[data.status].includes('CANCELLED');
-  const whatsapp = whatsappNumber(data.customerPhone);
   const address = `${data.deliveryAddress}, ${data.city}, ${data.region}`;
   const attributed = hasAttribution(data.referrer);
   const changed = data.status !== 'PENDING';
@@ -205,30 +204,43 @@ export default function OrderDetailPage({
         style={{ animationDelay: '120ms' }}
       >
         <p className="truncate text-lg font-medium text-foreground">{data.customerName}</p>
-        <p className="mt-0.5 font-mono text-sm text-muted-foreground">{data.customerPhone}</p>
-        <div className={cn('mt-4 grid gap-3', whatsapp && 'grid-cols-2')}>
-          <a
-            href={`tel:${data.customerPhone}`}
-            className={cn(buttonVariants({ variant: 'outline' }), 'h-11')}
-          >
-            <Phone />
-            Call
-          </a>
-          {whatsapp && (
-            <a
-              href={`https://wa.me/${whatsapp}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(
-                buttonVariants({ variant: 'secondary' }),
-                'h-11 bg-success/10 text-success hover:bg-success/20',
-              )}
-            >
-              <MessageCircle />
-              WhatsApp
-            </a>
-          )}
-        </div>
+        {[data.customerPhone, data.alternatePhone].map((phone, i) => {
+          if (!phone) return null;
+          const whatsapp = whatsappNumber(phone);
+          return (
+            <div key={i} className={cn(i > 0 && 'mt-5 border-t border-border-subtle pt-4')}>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                {i > 0 && 'Alternate number: '}
+                <span className="font-mono">{phone}</span>
+              </p>
+              <div className={cn('mt-4 grid gap-3', whatsapp && 'grid-cols-2')}>
+                <a
+                  href={`tel:${phone}`}
+                  aria-label={`Call ${phone}`}
+                  className={cn(buttonVariants({ variant: 'outline' }), 'h-11')}
+                >
+                  <Phone />
+                  Call
+                </a>
+                {whatsapp && (
+                  <a
+                    href={`https://wa.me/${whatsapp}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`WhatsApp ${phone}`}
+                    className={cn(
+                      buttonVariants({ variant: 'secondary' }),
+                      'h-11 bg-success/10 text-success hover:bg-success/20',
+                    )}
+                  >
+                    <MessageCircle />
+                    WhatsApp
+                  </a>
+                )}
+              </div>
+            </div>
+          );
+        })}
       </section>
 
       {/* ============== ITEMS + TOTAL ============== */}

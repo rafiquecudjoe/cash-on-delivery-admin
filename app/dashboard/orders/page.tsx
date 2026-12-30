@@ -243,6 +243,11 @@ export default function OrdersListPage() {
                     <span className="font-mono">{o.customerPhone}</span>
                     <span className="mx-1.5 text-border">·</span>
                     {o.region}
+                    {o.alternatePhone && (
+                      <span className="block text-xs">
+                        Alt: <span className="font-mono">{o.alternatePhone}</span>
+                      </span>
+                    )}
                   </p>
                   <span className="num-display text-lg text-foreground">
                     {formatCedi(o.total)}
@@ -320,6 +325,9 @@ export default function OrdersListPage() {
                     </td>
                     <td className="hidden px-3 py-3.5 align-middle font-mono text-xs text-muted-foreground lg:table-cell">
                       {o.customerPhone}
+                      {o.alternatePhone && (
+                        <span className="block">Alt: {o.alternatePhone}</span>
+                      )}
                     </td>
                     <td className="hidden px-3 py-3.5 align-middle text-sm text-muted-foreground lg:table-cell">
                       {o.region}
