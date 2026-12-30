@@ -401,7 +401,7 @@ export default function OrderDetailPage({
                         {TEXT_STATUS[t.status]}
                       </span>
                       <span className="block text-muted-foreground">
-                        {t.status === 'SCHEDULED' && t.sendAt && 'Goes out '}
+                        {t.sendAt && new Date(t.sendAt) > new Date() && 'Goes out '}
                         {shortWhen(t.sendAt ?? t.createdAt)}
                       </span>
                     </span>
